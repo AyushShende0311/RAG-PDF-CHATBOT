@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+
+  # ── RAG API ────────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      target: production
+    container_name: rag-pdf-chatbot
+    ports:
+      - "8080:8080"
+    environment:
+      # Provider priority: Gemini → Claude → OpenAI (first key found wins)
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+
+      # Path to the default PDF inside the container
+      - DEFAULT_PDF_PATH=data/document.pdf
+
+      # Where ChromaDB persists its data
+      - CHROMA_PERSIST_DIR=/app/chroma_db
+
+    volumes:
+      # Persist ChromaDB index between container restarts
+      - chroma_data:/app/chroma_db
+      # Mount your PDF into the container
+      - ./data:/app/data
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import httpx; httpx.get('http://localhost:8080/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  chroma_data:
+    driver: local
